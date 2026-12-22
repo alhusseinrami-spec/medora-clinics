@@ -5,6 +5,7 @@ import { Db } from '../db/db.service.js';
 import { config } from '../config.js';
 import { sha256 } from '../common/crypto.js';
 import { SESSION_COOKIE } from '../common/guards.js';
+import { AGREEMENT_COOKIE, hasAgreed } from '../demo/agreement.js';
 
 interface Sub { ws: WebSocket; userId: string; orgId?: string; orgWide?: boolean; doctors?: Set<string> }
 
@@ -46,6 +47,7 @@ export async function attachRealtime(server: Server, db: Db, push?: { notifyUser
     const cookie = Object.fromEntries((req.headers.cookie ?? '').split(';').map((c) => c.trim().split('=').map(decodeURIComponent)).filter((p) => p.length === 2));
     const token = url.searchParams.get('token') ?? cookie[SESSION_COOKIE];
     if (config.isProd && !config.webOrigin.includes(String(req.headers.origin))) { ws.close(4003, 'origin'); return; }
+    if (config.demoMode && !hasAgreed(cookie[AGREEMENT_COOKIE])) { ws.close(4003, 'agreement'); return; }
     // Register the message handler before any await, so an early "subscribe" is never lost.
     const ready: Promise<Sub | null> = (async () => {
       const s = token ? await db.tx({}, (t) => t.one(`SELECT * FROM auth_find_session($1)`, [sha256(token)])).catch(() => undefined) : undefined;

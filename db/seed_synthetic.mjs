@@ -3,11 +3,13 @@
 // All people, phone numbers and records are invented. Password for every demo account: Demo-Medora-2026
 const API = (process.env.API_URL ?? 'http://localhost:4000') + '/api';
 const PW = 'Demo-Medora-2026';
+// Set by the demo server when it runs this script: a demo API refuses calls made without accepting its agreement.
+const SEED = process.env.DEMO_SEED_TOKEN ? { 'x-demo-seed': process.env.DEMO_SEED_TOKEN } : {};
 
 class C {
   cookie = ''; org = '';
   async r(method, path, body) {
-    const h = { 'content-type': 'application/json' };
+    const h = { 'content-type': 'application/json', ...SEED };
     if (this.cookie) h.cookie = this.cookie; if (this.org) h['x-org-id'] = this.org;
     const res = await fetch(API + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
     const sc = res.headers.get('set-cookie'); if (sc) this.cookie = sc.split(';')[0];
@@ -17,7 +19,7 @@ class C {
   }
   post = (p, b = {}) => this.r('POST', p, b); put = (p, b) => this.r('PUT', p, b); get = (p) => this.r('GET', p); patch = (p, b) => this.r('PATCH', p, b);
   async upload(path, bytes, type) {
-    const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': type, cookie: this.cookie, 'x-org-id': this.org }, body: bytes });
+    const res = await fetch(API + path, { method: 'POST', headers: { ...SEED, 'content-type': type, cookie: this.cookie, 'x-org-id': this.org }, body: bytes });
     const text = await res.text(); if (!res.ok) throw new Error(`POST ${path} -> ${res.status} ${text}`);
     return JSON.parse(text);
   }

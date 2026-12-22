@@ -90,6 +90,7 @@ To show MEDORA to clinics, run a **separate** server with `DEMO_MODE=true` on th
 
 - **Reset demo** wipes the database and loads the synthetic clinic again (`db/seed_synthetic.mjs`, without the platform administrator). It takes a few seconds and signs everyone out. It refuses to run if any account outside `@demo.medora` exists, so it cannot wipe a real clinic's data. It also refuses if the demo was reset less than 2 minutes ago.
 - On a new demo server, press "Reset demo" on the sign-in page once to load the data.
+- **Agreement before access**: the demo opens only after the visitor accepts the confidentiality and privacy agreement (`packages/shared/src/demo-terms.ts`, in English, French and Arabic). The API refuses every other call until then. Each agreement is stored in `demo_access.agreements` (name, clinic, language, version, time), which a reset does not erase. To read them: `SELECT * FROM demo_access.agreements ORDER BY agreed_at DESC;`. An agreement lasts 30 days per browser; changing `DEMO_TERMS_VERSION` asks everyone again.
 - Never set `DEMO_MODE` on the production server.
 
 ## Security notes
