@@ -1,8 +1,9 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post } from '@nestjs/common';
-import { CLINICAL_ITEM_KINDS, CLINICAL_ITEM_STATUSES, CONSENT_NEEDS_DETAIL, CONSENT_PURPOSES, MEASUREMENTS, MEASUREMENT_CODES, RECALL_LABS,
+import { CLINICAL_ITEM_KINDS, CLINICAL_ITEM_STATUSES, CONSENT_NEEDS_DETAIL, CONSENT_PURPOSES, LAB_CODES, MEASUREMENTS, MEASUREMENT_CODES, RECALL_LABS,
   TOOTH_CONDITIONS, TARGET_RANGES, isTooth, outOfRange } from '@medora/shared';
 import { Db, Tx } from '../db/db.service.js';
-import { Ctx, RequirePerm } from '../common/decorators.js';
+import { Ctx, RequireFeature, RequirePerm } from '../common/decorators.js';
+import { assertFeature } from '../common/guards.js';
 import type { TenantInfo } from '../common/types.js';
 import { parse, v } from '../common/validate.js';
 import { audit } from '../common/audit.js';
@@ -116,6 +117,8 @@ export class ProfileController {
   @RequirePerm('patient.history.read') @Post('patients/:id/measurements')
   addMeasurement(@Param('id') pid: string, @Body() body: unknown, @Ctx() c: TenantInfo) {
     const b = parse({ code: v.enum(...MEASUREMENT_CODES), value: v.num(-1e6, 1e6), measuredOn: v.date().optional(), note: v.str(1, 300).nullable() }, body);
+    // Values already on file stay readable without the Laboratory feature; new ones need it.
+    if (LAB_CODES.includes(b.code)) assertFeature(c, 'laboratory');
     const def = MEASUREMENTS[b.code];
     if (b.value < def.min || b.value > def.max) throw new BadRequestException(`${def.label.en} must be between ${def.min} and ${def.max} ${def.unit}`);
     const on = b.measuredOn ?? today();
@@ -262,7 +265,8 @@ export class ProfileController {
     });
   }
 
-  @RequirePerm('patient.file.read') @Post('patients/:id/packages')
+  // Without the feature no new package is sold; sessions a patient already paid for can still be used.
+  @RequireFeature('session_packages') @RequirePerm('patient.file.read') @Post('patients/:id/packages')
   addPackage(@Param('id') pid: string, @Body() body: unknown, @Ctx() c: TenantInfo) {
     const b = parse({ name: v.str(1, 120), totalSessions: v.int(1, 200), price: v.num(0, 1e9).nullable(), currency: v.enum('USD', 'LBP').optional(),
       expiresOn: v.date().nullable(), note: v.str(1, 500).nullable() }, body);

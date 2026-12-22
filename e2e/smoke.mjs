@@ -27,9 +27,9 @@ const LANGS = ['en', 'ar'];
 
 // Pages per account. `w:` paths are inside the user's workspace.
 const ACCOUNTS = [
-  { email: 'maya@demo.medora', role: 'receptionist', landing: /\/w\/[^/]+\/dashboard/, pages: ['w:dashboard', 'w:patients', 'w:calendar', 'w:waiting-room', 'w:billing'] },
+  { email: 'maya@demo.medora', role: 'receptionist', landing: /\/w\/[^/]+\/dashboard/, pages: ['w:dashboard', 'w:patients', 'w:calendar', 'w:waiting-room', 'w:billing', 'w:stock'] },
   { email: 'nour@demo.medora', role: 'doctor', landing: /\/w\/[^/]+\/dashboard/, pages: ['w:dashboard', 'w:patients', 'first-patient', 'w:settings/specialty'] },
-  { email: 'owner@demo.medora', role: 'center owner', landing: /\/w\/[^/]+\/dashboard/, pages: ['w:finance', 'w:settings/team', 'w:settings/subscription', 'w:support'] },
+  { email: 'owner@demo.medora', role: 'center owner', landing: /\/w\/[^/]+\/dashboard/, pages: ['w:finance', 'w:settings/team', 'w:settings/subscription', 'w:stock', 'w:reports', 'w:support'] },
   { email: 'patient@demo.medora', role: 'patient', landing: /\/portal/, pages: ['/portal', '/portal/appointments', '/portal/prescriptions', '/portal/documents', '/portal/profile'] },
   { email: 'admin@demo.medora', role: 'platform admin', landing: /\/admin/, pages: ['/admin', '/admin/workspaces', '/admin/plans', '/admin/support'] },
 ];

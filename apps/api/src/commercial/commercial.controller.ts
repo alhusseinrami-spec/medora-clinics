@@ -5,7 +5,8 @@ import type { AuthInfo, TenantInfo } from '../common/types.js';
 import { parse, v } from '../common/validate.js';
 
 const uid = (x: string) => parse({ id: v.uuid() }, { id: x }).id;
-const FEATURES = ['specialty_templates', 'finance', 'insurance', 'whatsapp', 'patient_app', 'departments', 'advanced_analytics'] as const;
+const FEATURES = ['specialty_templates', 'finance', 'insurance', 'whatsapp', 'patient_app', 'departments', 'advanced_analytics', 'laboratory', 'session_packages', 'stock'] as const;
+const EXTRAS = `SELECT code, description, monthly_price::float, in_plan, enabled FROM org_extras($1)`;
 const PLAN_COLS = `code, name, description, monthly_price::float, yearly_price::float, currency, max_doctors, max_assistants, max_locations, max_patients,
   features, applies_to, is_public, is_active, sort_order`;
 const SUB_COLS = `plan_code, plan_name, status, effective_status, usable, billing_cycle, trial_ends_at, current_period_end, cancel_at_period_end,
@@ -23,6 +24,7 @@ export class SubscriptionController {
       usage: await t.one(`SELECT * FROM org_usage($1)`, [c.orgId]),
       plans: await t.q(`SELECT ${PLAN_COLS} FROM plans WHERE is_active AND is_public AND $1 = ANY(applies_to) ORDER BY sort_order`, [c.orgKind]),
       features: await t.q(`SELECT code, description FROM plan_features ORDER BY code`),
+      extras: await t.q(EXTRAS, [c.orgId]),
       payments: await t.q(`SELECT id, amount::float, currency, method, reference, status, period_start, period_end, plan_code, created_at FROM subscription_payments WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 50`, [c.orgId]),
       events: await t.q(`SELECT kind, from_plan, to_plan, from_status, to_status, created_at FROM subscription_events WHERE organization_id=$1 ORDER BY created_at DESC LIMIT 30`, [c.orgId]),
       onlinePayment: 'awaiting_credentials',
@@ -121,7 +123,7 @@ export class AdminController {
       if (!w) return null;
       const sub = await t.one(`SELECT ${SUB_COLS} FROM org_subscription($1)`, [id]);
       const detail = (await t.one(`SELECT admin_subscription_detail($1) AS d`, [id])).d;
-      return { ...w, subscription: sub, ...detail };
+      return { ...w, subscription: sub, extras: await t.q(EXTRAS, [id]), ...detail };
     });
     if (!r) throw new NotFoundException('Workspace not found');
     return r;
@@ -142,6 +144,14 @@ export class AdminController {
       price: v.num(0, 1e7).nullable(), note: v.str(1, 500).nullable() }, body);
     await this.tx(a, (t) => t.q(`SELECT admin_update_subscription($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [uid(id), b.plan ?? null, b.status ?? null, b.cycle ?? null, b.trialEndsAt ?? null, b.periodEnd ?? null, b.price ?? null, b.price === null, b.note ?? null]));
+    return this.workspace(id, a);
+  }
+
+  /** Switches one feature on (a paid extra when the plan does not include it) or off for this workspace. */
+  @Put('workspaces/:id/features/:code')
+  async feature(@Param('id') id: string, @Param('code') code: string, @Body() body: unknown, @Auth() a: AuthInfo) {
+    const b = parse({ on: v.bool() }, body);
+    await this.tx(a, (t) => t.q(`SELECT admin_set_feature($1,$2,$3)`, [uid(id), code, b.on]));
     return this.workspace(id, a);
   }
 
@@ -176,7 +186,7 @@ export class AdminController {
   plans(@Auth() a: AuthInfo) {
     return this.tx(a, async (t) => ({
       plans: await t.q(`SELECT ${PLAN_COLS}, (SELECT count(*)::int FROM subscriptions s WHERE s.plan_code = plans.code AND s.status IN ('trial','active','past_due')) AS workspaces FROM plans ORDER BY sort_order, code`),
-      features: await t.q(`SELECT code, description FROM plan_features ORDER BY code`),
+      features: await t.q(`SELECT code, description, monthly_price::float FROM plan_features ORDER BY code`),
     }));
   }
 
@@ -192,6 +202,14 @@ export class AdminController {
     await this.tx(a, (t) => t.q(`SELECT admin_upsert_plan($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [c, b.name, b.description ?? null, b.monthlyPrice ?? null, b.yearlyPrice ?? null, b.currency, b.maxDoctors ?? null, b.maxAssistants ?? null,
         b.maxLocations ?? null, b.maxPatients ?? null, JSON.stringify(b.features), b.appliesTo, b.isPublic, b.isActive, b.sortOrder]));
+    return this.plans(a);
+  }
+
+  /** Monthly price of a feature sold as an extra. Empty: not sold on its own. */
+  @Put('features/:code')
+  async featurePrice(@Param('code') code: string, @Body() body: unknown, @Auth() a: AuthInfo) {
+    const b = parse({ monthlyPrice: v.num(0, 1e6).nullable() }, body);
+    await this.tx(a, (t) => t.q(`SELECT admin_set_feature_price($1,$2)`, [code, b.monthlyPrice ?? null]));
     return this.plans(a);
   }
 

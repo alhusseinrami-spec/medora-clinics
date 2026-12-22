@@ -23,6 +23,8 @@ export const MEASUREMENTS: Record<string, { label: L3; unit: string; decimals: n
   inr: { label: { en: 'INR', fr: 'INR', ar: 'INR' }, unit: '', decimals: 1, min: 0.5, max: 10 },
 };
 export const MEASUREMENT_CODES = Object.keys(MEASUREMENTS);
+/** Measurements that are laboratory values: adding them belongs to the Laboratory feature. */
+export const LAB_CODES = ['fasting_glucose', 'hba1c', 'ldl', 'hdl', 'triglycerides', 'creatinine', 'egfr', 'tsh', 'hemoglobin', 'inr'];
 /** Labs whose last value is worth a factual reminder ("HbA1c last recorded 4 months ago"). */
 export const RECALL_LABS = ['hba1c', 'ldl', 'inr', 'tsh', 'creatinine'];
 

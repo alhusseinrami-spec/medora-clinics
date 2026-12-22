@@ -300,6 +300,22 @@ const APP = process.env.APP_DATABASE_URL || 'postgres://medora_app:medora_app_de
   check("a user cannot open a request for someone else's workspace", await fails(drC, solo.org, q => q(`INSERT INTO support_requests(organization_id,user_id,category,subject) VALUES($1,$2,'other','x y z')`, [center.org, drC])));
   await own6.end();
 
+  // ---- Extras and stock ----
+  for (const fn of [`admin_set_feature('${center.org}','stock',true)`, `admin_set_feature_price('stock',0)`]) {
+    check(`non-admin cannot call ${fn.split('(')[0]}`, await fails(drA, center.org, q => q(`SELECT ${fn}`)));
+  }
+  check('a workspace cannot switch on its own extras', await fails(drA, center.org, q => q(`UPDATE subscriptions SET feature_overrides='{"stock":true}' WHERE organization_id=$1`, [center.org])));
+  check("another workspace's extras are not listed", (await count(drC, solo.org, `SELECT 1 FROM org_extras($1)`, [center.org])) === 0);
+  const item = (await as(drA, center.org, q => q(`INSERT INTO stock_items(organization_id,name,unit,created_by) VALUES($1,'Synthetic gloves','box',$2) RETURNING id`, [center.org, drA]))).rows[0].id;
+  await as(drA, center.org, q => q(`SELECT stock_move($1,'receive',10,NULL,'L1',current_date+90,4,NULL)`, [item]));
+  check('staff see the stock of their workspace', (await count(drB, center.org, `SELECT 1 FROM stock_batches`)) === 1);
+  check('Dr C sees no stock of the center', (await count(drC, solo.org, `SELECT 1 FROM stock_items`)) === 0 && (await count(drC, solo.org, `SELECT 1 FROM stock_movements`)) === 0);
+  check("Dr C cannot move the center's stock", await fails(drC, solo.org, q => q(`SELECT stock_move($1,'use',1,NULL,NULL,NULL,NULL,NULL)`, [item])));
+  check('Dr C cannot act as the center', await fails(drC, center.org, q => q(`SELECT stock_move($1,'use',1,NULL,NULL,NULL,NULL,NULL)`, [item])));
+  check('stock quantities cannot be written directly', await fails(drA, center.org, q => q(`UPDATE stock_batches SET quantity=99`)));
+  check('stock movements cannot be forged or erased', await fails(drA, center.org, q => q(`DELETE FROM stock_movements`)) && await fails(drA, center.org, q => q(
+    `INSERT INTO stock_movements(organization_id,item_id,batch_id,kind,quantity,recorded_by) SELECT organization_id,item_id,id,'use',-1,$1 FROM stock_batches`, [drA])));
+
   // ---- Secrets and audit ----
   check('app role cannot read password hashes', await fails(drA, null, q => q(`SELECT password_hash FROM users`)));
   check('app role cannot read session token hashes', await fails(drA, null, q => q(`SELECT token_hash FROM sessions`)));

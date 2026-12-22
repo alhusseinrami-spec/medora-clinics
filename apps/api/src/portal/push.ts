@@ -19,13 +19,13 @@ export function vapidKeys(): { publicKey: string; privateKey: string } | null {
 }
 
 const TEXT: Record<string, Record<string, [string, string]>> = {
-  en: { patient_arrived: ['Patient arrived', 'A patient is in the waiting room.'], whatsapp_message: ['New WhatsApp message', 'Open the inbox to reply.'],
+  en: { patient_arrived: ['Patient arrived', 'A patient is in the waiting room.'], whatsapp_message: ['New WhatsApp message', 'Open the inbox to reply.'], stock_low: ['Stock is low', 'An item reached its minimum.'],
     appointment_request: ['New appointment request', 'A patient asked for an appointment.'], appointment_cancelled_by_patient: ['Appointment cancelled', 'A patient cancelled an appointment online.'],
     appointment_request_accepted: ['Appointment booked', 'Your request was accepted. See the time in the app.'], appointment_request_declined: ['Appointment request answered', 'The clinic answered your request.'] },
-  fr: { patient_arrived: ['Patient arrivé', 'Un patient est en salle d\'attente.'], whatsapp_message: ['Nouveau message WhatsApp', 'Ouvrez la boîte de réception pour répondre.'],
+  fr: { patient_arrived: ['Patient arrivé', 'Un patient est en salle d\'attente.'], whatsapp_message: ['Nouveau message WhatsApp', 'Ouvrez la boîte de réception pour répondre.'], stock_low: ['Stock bas', 'Un article a atteint son minimum.'],
     appointment_request: ['Nouvelle demande de rendez-vous', 'Un patient demande un rendez-vous.'], appointment_cancelled_by_patient: ['Rendez-vous annulé', 'Un patient a annulé un rendez-vous en ligne.'],
     appointment_request_accepted: ['Rendez-vous confirmé', 'Votre demande est acceptée. L\'horaire est dans l\'application.'], appointment_request_declined: ['Réponse à votre demande', 'La clinique a répondu à votre demande.'] },
-  ar: { patient_arrived: ['وصل مريض', 'مريض في غرفة الانتظار.'], whatsapp_message: ['رسالة واتساب جديدة', 'افتح صندوق الوارد للرد.'],
+  ar: { patient_arrived: ['وصل مريض', 'مريض في غرفة الانتظار.'], whatsapp_message: ['رسالة واتساب جديدة', 'افتح صندوق الوارد للرد.'], stock_low: ['المخزون منخفض', 'بلغ أحد الأصناف حدّه الأدنى.'],
     appointment_request: ['طلب موعد جديد', 'طلب مريض موعداً.'], appointment_cancelled_by_patient: ['أُلغي موعد', 'ألغى مريض موعده عبر الإنترنت.'],
     appointment_request_accepted: ['تم حجز الموعد', 'تمت الموافقة على طلبك. الوقت موجود في التطبيق.'], appointment_request_declined: ['تم الرد على طلبك', 'ردّت العيادة على طلب الموعد.'] },
 };
@@ -49,7 +49,7 @@ export class PushService {
     const lang = targets[0].language ?? 'en';
     const [title, body] = (TEXT[lang] ?? TEXT.en)[kind] ?? ['MEDORA CLINICS', ''];
     const portal = kind.startsWith('appointment_request_');
-    const url = portal ? '/portal' : organizationId ? `/w/${organizationId}/${kind === 'whatsapp_message' ? 'messages' : 'dashboard'}` : '/';
+    const url = portal ? '/portal' : organizationId ? `/w/${organizationId}/${kind === 'whatsapp_message' ? 'messages' : kind === 'stock_low' ? 'stock' : 'dashboard'}` : '/';
     const payload = JSON.stringify({ title, body, url, tag: kind });
     let sent = 0;
     for (const s of targets) {

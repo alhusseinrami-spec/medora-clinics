@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundEx
 import type { Request, Response } from 'express';
 import { Db } from '../db/db.service.js';
 import { Ctx, RequirePerm } from '../common/decorators.js';
+import { assertFeature } from '../common/guards.js';
 import type { TenantInfo } from '../common/types.js';
 import { parse, v } from '../common/validate.js';
 import { audit } from '../common/audit.js';
@@ -25,6 +26,7 @@ export class DocumentsController {
     @Query('kind') kind = 'other', @Query('title') title = '', @Query('filename') filename = '', @Query('consultationId') consultationId = '') {
     const m = parse({ kind: v.enum(...KINDS), title: v.str(1, 200), filename: v.str(1, 255).optional(), consultationId: v.uuid().optional() },
       { kind, title: title || filename || undefined, filename: filename || undefined, consultationId: consultationId || undefined });
+    if (m.kind === 'lab_result') assertFeature(c, 'laboratory');
     const mime = ctype.split(';')[0].trim().toLowerCase();
     const sniff = ALLOWED_TYPES[mime];
     if (!sniff) throw new BadRequestException(`Accepted files: PDF, JPEG, PNG, WebP, HEIC`);
@@ -80,6 +82,7 @@ export class DocumentsController {
     const map: Record<string, string> = { title: 'title', kind: 'kind', notes: 'notes', sharedWithPatient: 'shared_with_patient' };
     const fields = Object.keys(b).filter((k) => (b as any)[k] !== undefined);
     if (!fields.length) throw new BadRequestException('Nothing to update');
+    if (b.kind === 'lab_result') assertFeature(c, 'laboratory');
     return this.db.tx(c, async (t) => {
       const r = await t.q(`UPDATE medical_documents SET ${fields.map((k, i) => `${map[k]}=$${i + 2}`).join(', ')} WHERE id=$1 AND deleted_at IS NULL RETURNING id`,
         [uid(did), ...fields.map((k) => (b as any)[k])]);

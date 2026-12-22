@@ -34,7 +34,8 @@ export function Shell({ children }: { children: ReactNode }) {
     { href: `${base}/billing`, label: t('billing'), icon: '▤', show: can('payment.register') || can('finance.view') },
     { href: `${base}/finance`, label: t('finance'), icon: '◔', show: can('finance.view') && feature('finance') },
     { href: `${base}/insurance`, label: t('insurance'), icon: '⛨', show: can('insurance.manage') && feature('insurance') },
-    { href: `${base}/reports`, label: t('reports'), icon: '▥', show: can('report.view') },
+    { href: `${base}/stock`, label: t('stock'), icon: '▣', show: can('stock.use') && feature('stock') },
+    { href: `${base}/reports`, label: t('reports'), icon: '▥', show: can('report.view') && feature('advanced_analytics') },
   ];
   const settings = [
     { href: `${base}/settings/team`, label: t('team'), show: true },

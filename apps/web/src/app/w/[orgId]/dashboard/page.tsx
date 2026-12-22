@@ -36,11 +36,13 @@ function FollowupCard({ title, rows, orgId, detail }: { title: string; rows: Row
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
 export default function Dashboard() {
-  const { org, me, orgId, can } = useWorkspace(); const { t, lang, status } = useI18n();
+  const { org, me, orgId, can, feature } = useWorkspace(); const stockOn = can('stock.use') && feature('stock'); const { t, lang, status } = useI18n();
   const [sum, setSum] = useState<any>(null); const [today, setToday] = useState<any[]>([]); const [queue, setQueue] = useState<any[]>([]);
   const [notes, setNotes] = useState<any[]>([]); const [ws, setWs] = useState<any>(null); const [dlg, setDlg] = useState<null | 'appt' | 'walk'>(null);
   const isDoctor = !!org.me.doctorMembershipId; const scheduling = can('appointment.manage');
+  const [stock, setStock] = useState<any[]>([]);
   const load = useCallback(() => {
+    if (stockOn) get('/stock/items').then((x) => setStock(x.filter((i: any) => i.low || i.expired || i.expiring))).catch(() => {});
     get('/dashboard/summary').then(setSum).catch(() => {});
     get('/notifications', null).then((n) => setNotes(n.slice(0, 8))).catch(() => {});
     if (scheduling) {
@@ -48,7 +50,7 @@ export default function Dashboard() {
       get(`/appointments?from=${s.toISOString()}&to=${e.toISOString()}`).then(setToday).catch(() => {});
       get('/waiting-room').then(setQueue).catch(() => {});
     }
-  }, [scheduling]);
+  }, [scheduling, stockOn]);
   useLiveReload(load);
   useEffect(() => { if (org.me.actingDoctors.length) get('/specialty/workspace').then(setWs).catch(() => {}); }, [org]);
   const widgets: string[] = ws?.widgets ?? [];
@@ -103,10 +105,15 @@ export default function Dashboard() {
           </Card>}
           {can('patient.history.read') && FOLLOWUPS.filter((f) => widgets.includes(f.key)).map((f) => (
             <FollowupCard key={f.key} title={t(f.title)} rows={sum?.[f.key] ?? []} orgId={orgId} detail={(r) => f.detail(r, t)} />))}
+          {stockOn && stock.length > 0 && <Card title={t('stockAlerts')} actions={<Link href={`/w/${orgId}/stock`} className="text-sm text-brand">→</Link>}>
+            <ul className="space-y-2 text-sm">{stock.slice(0, 6).map((i) => <li key={i.id} className="flex items-center justify-between gap-3">
+              <span className="min-w-0">{i.name}<span className="block text-xs text-muted">{[i.low && (i.quantity === 0 ? t('outOfStock') : t('lowStock')), i.expired && t('expired'), i.expiring && t('expiringSoon')].filter(Boolean).join(' · ')}</span></span>
+              <span className="tabular shrink-0 text-muted">{i.quantity} {i.unit}</span></li>)}</ul>
+          </Card>}
           <Card title={t('notifications')} actions={notes.some((n) => !n.read_at) && <button className="text-xs text-brand" onClick={readAll}>✓</button>}>
             <div id="notifications" />
             {notes.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="space-y-2 text-sm">{notes.map((n) => (
-              <li key={n.id} className={n.read_at ? 'text-muted' : ''}>{n.kind === 'patient_arrived' ? `● ${t('patientArrived')}` : n.kind === 'whatsapp_message' ? <a className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/messages?c=${n.payload?.conversation_id ?? ''}`}>✉ {t('whatsappMessage')}</a> : n.kind === 'refill_request' ? <Link className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/prescriptions?tab=refills`}>℞ {t('n_refill_request')}</Link>: n.kind.startsWith('appointment_') ? (n.payload?.patient_id ? <Link className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/patients/${n.payload.patient_id}`}>▦ {t(`n_${n.kind}`)}</Link> : `▦ ${t(`n_${n.kind}`)}`) : n.kind} <span className="text-xs text-muted">· {fmtTime(n.created_at, lang)} · {n.organization_name}</span></li>))}</ul>}
+              <li key={n.id} className={n.read_at ? 'text-muted' : ''}>{n.kind === 'patient_arrived' ? `● ${t('patientArrived')}` : n.kind === 'whatsapp_message' ? <a className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/messages?c=${n.payload?.conversation_id ?? ''}`}>✉ {t('whatsappMessage')}</a> : n.kind === 'stock_low' ? <Link className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/stock`}>▣ {t('n_stock_low')} · {n.payload?.name}</Link> : n.kind === 'refill_request' ? <Link className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/prescriptions?tab=refills`}>℞ {t('n_refill_request')}</Link>: n.kind.startsWith('appointment_') ? (n.payload?.patient_id ? <Link className="hover:underline" href={`/w/${n.payload?.organization_id ?? orgId}/patients/${n.payload.patient_id}`}>▦ {t(`n_${n.kind}`)}</Link> : `▦ ${t(`n_${n.kind}`)}`) : n.kind} <span className="text-xs text-muted">· {fmtTime(n.created_at, lang)} · {n.organization_name}</span></li>))}</ul>}
           </Card>
         </div>
       </div>

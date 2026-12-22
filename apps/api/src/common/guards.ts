@@ -7,6 +7,13 @@ import { ALLOW_MFA_PENDING, BILLING_EXEMPT, FEATURE, PERMS, PLATFORM_ADMIN, PUBL
 import { config } from '../config.js';
 import type { AppRequest, TenantInfo } from './types.js';
 
+/** Refuses with the plan_feature answer when the workspace does not have this feature. For routes where only some requests belong to it. */
+export function assertFeature(c: TenantInfo, feature: string) {
+  if (c.plan.features[feature] !== true) {
+    throw new ForbiddenException({ message: 'Your plan does not include this feature. Ask MEDORA to add it, or upgrade the plan in Settings, Subscription.', feature, code: 'plan_feature' });
+  }
+}
+
 export const SESSION_COOKIE = 'medora_session';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,9 +81,7 @@ export class TenantGuard implements CanActivate {
     });
     if (!tenant) throw new ForbiddenException('You are not an active member of this workspace');
     req.tenant = tenant;
-    if (feature && tenant.plan.features[feature] !== true) {
-      throw new ForbiddenException({ message: 'Your plan does not include this feature. Upgrade the plan in Settings, Subscription.', feature, code: 'plan_feature' });
-    }
+    if (feature) assertFeature(tenant, feature);
     // An expired trial or unpaid subscription keeps everything readable but stops changes, except billing and support.
     if (!tenant.plan.usable && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !this.reflector.getAllAndOverride<boolean>(BILLING_EXEMPT, targets)) {
       throw new HttpException({ message: 'The subscription of this workspace is not active. Records stay readable; renew the plan to make changes.', code: 'subscription_inactive', status: tenant.plan.effectiveStatus }, 402);
