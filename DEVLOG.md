@@ -2,6 +2,15 @@
 
 Status words: **Tested** (implemented and covered by automated tests), **Implemented** (works, checked by hand, no automated test yet), **Awaiting credentials** (code path exists, external service not connected), **Planned** (later release).
 
+## 2026-12-22 · Agreement before the public demo opens
+
+| Item | Status |
+|---|---|
+| Confidentiality and privacy agreement for demo visitors, in English, French and Arabic (`packages/shared/src/demo-terms.ts`) | Implemented. Not reviewed by a lawyer yet |
+| Pop-up on every page of a demo server until the visitor gives a name and agrees; can be reopened from the demo strip | Implemented |
+| The API and the live channel refuse everything on a demo server without the signed agreement cookie (30 days, tied to the agreement version) | Tested |
+| Each agreement is stored in `demo_access.agreements` and survives "Reset demo" | Tested |
+
 ## 2026-11-26 · Release 8c: clinic functions matched to ITIG Clinic (part 3 of 4)
 
 rami chose to build the inbox handover and WhatsApp refill requests first, and to leave the AI receptionist for later. Test run at end of session: all suites passing (tenant isolation 126 of 126, shared package 13 of 13, API end-to-end 88 of 88 with 3 new). Web production build passes. Browser check on the demo clinic with simulated incoming WhatsApp messages: inbox flags, take over, renewal request card, renew; no console errors.

@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Button, ErrorNote, Select } from '@/components/ui';
 import { get, post } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { DemoTermsLink } from './DemoTerms';
 
-type DemoInfo = { enabled: boolean; roles?: string[]; canReset?: boolean };
+type DemoInfo = { enabled: boolean; roles?: string[]; canReset?: boolean; termsVersion?: string; agreed?: boolean };
 let cached: Promise<DemoInfo> | null = null;
 /** Whether this server is the public demo. Asked once per page load. */
 export function useDemo() {
@@ -33,6 +34,7 @@ export function DemoPicker() {
     <p className="mt-1 text-xs text-muted">{t('demoHint')}</p>
     <div className="mt-3 grid grid-cols-2 gap-2">{demo.roles!.map((r) => <Button key={r} size="sm" variant="secondary" busy={busy === r} disabled={!!busy} onClick={run(r, () => viewAs(r))}>{t(`demoAs_${r}`)}</Button>)}</div>
     {demo.canReset && <button disabled={!!busy} onClick={run('reset', resetDemo)} className="mt-3 text-xs text-muted underline hover:text-ink">{busy === 'reset' ? t('demoResetting') : t('demoReset')}</button>}
+    <div className="mt-2 text-xs"><DemoTermsLink /></div>
     <div className="mt-2"><ErrorNote error={err} /></div>
   </div>;
 }
@@ -48,6 +50,7 @@ export function DemoBanner() {
     <Select aria-label={t('demoViewAs')} disabled={busy} defaultValue="" onChange={(e) => e.target.value && run(() => viewAs(e.target.value))()} className="!h-7 !w-44 !py-0 text-xs">
       <option value="">—</option>{demo.roles!.map((r) => <option key={r} value={r}>{t(`demoAs_${r}`)}</option>)}</Select>
     {demo.canReset && <Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (confirm(t('demoResetConfirm'))) run(resetDemo)(); }}>{busy ? t('demoResetting') : t('demoReset')}</Button>}
+    <DemoTermsLink />
     <ErrorNote error={err} />
   </div>;
 }

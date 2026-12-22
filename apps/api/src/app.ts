@@ -21,6 +21,7 @@ import { PortalModule } from './portal/portal.controller.js';
 import { CommercialModule } from './commercial/commercial.controller.js';
 import { ReportsModule } from './reports/reports.controller.js';
 import { DemoModule } from './demo/demo.controller.js';
+import { requireAgreement } from './demo/agreement.js';
 import { PushService } from './portal/push.js';
 import { attachRealtime } from './realtime/realtime.js';
 import { rateLimit, securityHeaders } from './common/security.js';
@@ -42,6 +43,7 @@ export async function createApp(opts: { logger?: boolean } = {}): Promise<{ app:
   app.use(securityHeaders);
   app.use(rateLimit(app.get(Db)));
   app.use(cookieParser());
+  app.use(requireAgreement);
   // Document uploads arrive as the raw file body (PDF or image), at most 15 MB.
   app.use(/^\/api\/patients\/[^/]+\/documents$/, express.raw({ type: ['application/pdf', 'image/*'], limit: config.maxUploadBytes }));
   // Meta's webhook is verified against the exact bytes it sent.

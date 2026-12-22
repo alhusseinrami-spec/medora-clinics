@@ -1,4 +1,4 @@
-import { ConflictException, Controller, Get, HttpCode, Module, NotFoundException, Post, Body, Req, Res, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Controller, Get, HttpCode, Module, NotFoundException, Post, Body, Req, Res, ServiceUnavailableException } from '@nestjs/common';
 import type { Response } from 'express';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -10,8 +10,9 @@ import type { AppRequest } from '../common/types.js';
 import { parse, v } from '../common/validate.js';
 import { audit } from '../common/audit.js';
 import { startSession } from '../auth/auth.controller.js';
-import { PRESETS, EXAM_PRESETS } from '@medora/shared';
+import { DEMO_TERMS_VERSION, EXAM_PRESETS, PRESETS } from '@medora/shared';
 import { DB_FILES } from './files.js';
+import { AGREEMENT_COOKIE, AGREEMENT_DAYS, agreementToken, hasAgreed, recordAgreement, seedToken } from './agreement.js';
 
 /** Roles a visitor can view the demo clinic as, and the synthetic account behind each. */
 export const DEMO_ACCOUNTS = [
@@ -58,9 +59,24 @@ export class DemoController {
   constructor(private db: Db) {}
 
   @Public() @Get()
-  info() {
+  info(@Req() req: AppRequest) {
     if (!config.demoMode) return { enabled: false };
-    return { enabled: true, roles: DEMO_ACCOUNTS.map((a) => a.as), canReset: Boolean(process.env.DATABASE_URL) };
+    return { enabled: true, roles: DEMO_ACCOUNTS.map((a) => a.as), canReset: Boolean(process.env.DATABASE_URL),
+      termsVersion: DEMO_TERMS_VERSION, agreed: hasAgreed((req as any).cookies?.[AGREEMENT_COOKIE]) };
+  }
+
+  /** Accepts the confidentiality and privacy agreement. Nothing else in the demo answers before this. */
+  @Public() @Post('agree') @HttpCode(200)
+  async agree(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    if (!config.demoMode) throw new NotFoundException();
+    const b = parse({ name: v.str(2, 120), clinic: v.str(1, 160).optional(), language: v.enum('en', 'fr', 'ar'), version: v.str(1, 40), agree: v.bool() }, body);
+    if (!b.agree) throw new BadRequestException('You need to agree before opening the demo');
+    if (b.version !== DEMO_TERMS_VERSION) throw new ConflictException('The agreement has been updated. Reload the page to read the current version.');
+    // No access without a record of it.
+    if (!process.env.DATABASE_URL) throw new ServiceUnavailableException('Agreements cannot be recorded on this server');
+    const id = await recordAgreement(b);
+    res.cookie(AGREEMENT_COOKIE, agreementToken(id), { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, path: '/', maxAge: AGREEMENT_DAYS * 86_400_000 });
+    return { ok: true };
   }
 
   @Public() @Post('login') @HttpCode(200)
@@ -120,7 +136,7 @@ export class DemoController {
       const seed = DB_FILES.seed;
       if (!existsSync(seed)) throw new ServiceUnavailableException('The demo data script is missing on this server');
       await new Promise<void>((resolve, reject) => execFile(process.execPath, [seed], {
-        env: { ...process.env, API_URL: selfUrl(req), SEED_SKIP_ADMIN: '1' }, timeout: 240_000,
+        env: { ...process.env, API_URL: selfUrl(req), SEED_SKIP_ADMIN: '1', DEMO_SEED_TOKEN: seedToken() }, timeout: 240_000,
       }, (err, _out, stderr) => (err ? reject(new Error(`Demo seed failed: ${stderr || err.message}`)) : resolve())));
       lastReset = Date.now();
       alignedOn = '';
