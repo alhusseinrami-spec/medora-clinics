@@ -56,6 +56,14 @@ export default function Subscription() {
         </Card>
       </div>
 
+      <Card title={t('extras')} className="mt-6" actions={<Link href={`/w/${orgId}/support`} className="text-sm font-medium text-brand hover:underline">{t('askForExtra')} →</Link>}>
+        <p className="mb-3 text-sm text-muted">{t('extrasHint')}</p>
+        <ul className="grid gap-x-8 text-sm sm:grid-cols-2">{d.extras.filter((x: any) => x.monthly_price != null).map((x: any) => (
+          <li key={x.code} className="flex items-center justify-between gap-3 border-b border-line py-2"><span>{t(`f_${x.code}`)}</span>
+            <span className="flex items-center gap-2">{!x.in_plan && <span className="tabular text-muted">+{fmtMoney(x.monthly_price, 'USD', lang)} {t('perMonth')}</span>}
+              <Badge status={x.enabled ? 'active' : 'closed'}>{x.enabled ? (x.in_plan ? t('extraInPlan') : t('extraOn')) : t('extraOff')}</Badge></span></li>))}</ul>
+      </Card>
+
       <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold">{t('comparePlans')}</h2>
         <div className="w-56"><Tabs tabs={[{ key: 'monthly', label: t('monthly') }, { key: 'yearly', label: t('yearly') }]} value={cycle} onChange={(k) => setCycle(k as any)} /></div>

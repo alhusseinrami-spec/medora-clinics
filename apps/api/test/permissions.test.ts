@@ -41,6 +41,7 @@ const PROBES: [Permission[], string, string][] = [
   [['insurance.manage'], 'GET', '/claims'],
   [['whatsapp.send'], 'GET', '/whatsapp/accounts'],
   [['whatsapp.send'], 'GET', '/whatsapp/conversations'],
+  [['stock.use'], 'GET', '/stock/items'],
 ];
 
 before(async () => {

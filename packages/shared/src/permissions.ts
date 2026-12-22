@@ -17,6 +17,8 @@ export const PERMISSIONS = {
   'whatsapp.send': 'WhatsApp communication',
   'report.view': 'View reports',
   'template.manage': 'Customize specialty templates',
+  'stock.use': 'See stock and record what is used',
+  'stock.manage': 'Manage stock items, deliveries and counts',
 } as const;
 export type Permission = keyof typeof PERMISSIONS;
 export const PERMISSION_CODES = Object.keys(PERMISSIONS) as Permission[];
@@ -27,13 +29,13 @@ export const STAFF_ROLES: Role[] = ['center_owner', 'center_admin', 'doctor', 'a
 export const ORG_WIDE_ROLES: Role[] = ['center_owner', 'center_admin', 'receptionist', 'accountant', 'insurance_admin'];
 
 export const ROLE_DEFAULTS: Record<string, Permission[]> = {
-  center_owner: ['org.manage', 'staff.manage', 'permission.manage', 'finance.view', 'report.view', 'whatsapp.send'],
-  center_admin: ['org.manage', 'staff.manage', 'permission.manage', 'patient.register', 'patient.file.read', 'appointment.manage', 'report.view'],
+  center_owner: ['org.manage', 'staff.manage', 'permission.manage', 'finance.view', 'report.view', 'whatsapp.send', 'stock.use', 'stock.manage'],
+  center_admin: ['org.manage', 'staff.manage', 'permission.manage', 'patient.register', 'patient.file.read', 'appointment.manage', 'report.view', 'stock.use', 'stock.manage'],
   doctor: ['patient.register', 'patient.file.read', 'patient.history.read', 'clinical_notes.read', 'appointment.manage',
     'prescription.view', 'prescription.create', 'document.upload', 'payment.register', 'finance.view',
-    'insurance.manage', 'whatsapp.send', 'report.view', 'template.manage', 'permission.manage'],
-  assistant: ['patient.register', 'patient.file.read', 'appointment.manage', 'document.upload'],
-  receptionist: ['patient.register', 'patient.file.read', 'appointment.manage', 'payment.register'],
+    'insurance.manage', 'whatsapp.send', 'report.view', 'template.manage', 'permission.manage', 'stock.use', 'stock.manage'],
+  assistant: ['patient.register', 'patient.file.read', 'appointment.manage', 'document.upload', 'stock.use'],
+  receptionist: ['patient.register', 'patient.file.read', 'appointment.manage', 'payment.register', 'stock.use'],
   accountant: ['payment.register', 'finance.view', 'report.view'],
   insurance_admin: ['insurance.manage'],
 };

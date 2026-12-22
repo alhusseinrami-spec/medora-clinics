@@ -3,7 +3,7 @@
 // notes, session packages, body map, odontogram, before/after photos and data-handling consents.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { CONSENT_NEEDS_DETAIL, CONSENT_PURPOSES, MEASUREMENTS, PERMANENT_TEETH, PRIMARY_TEETH, TARGET_RANGES, TOOTH_CONDITIONS, outOfRange } from '@medora/shared';
+import { LAB_CODES, CONSENT_NEEDS_DETAIL, CONSENT_PURPOSES, MEASUREMENTS, PERMANENT_TEETH, PRIMARY_TEETH, TARGET_RANGES, TOOTH_CONDITIONS, outOfRange } from '@medora/shared';
 import { Badge, Button, Card, Dialog, Empty, ErrorNote, Field, Input, Select, Textarea, cx, fmtDate, fmtMoney, fmtTime } from './ui';
 import { del, fileBlobUrl, get, patch, post, uploadFile } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -204,16 +204,18 @@ function Trend({ code, points, lang }: { code: string; points: { value: number; 
 
 function MeasurementDialog({ open, patientId, defaultCode, onClose, onDone }: { open: boolean; patientId: string; defaultCode: string; onClose: () => void; onDone: (code: string) => void }) {
   const { t, lang } = useI18n();
+  const { feature } = useWorkspace(); const lab = feature('laboratory');
   const [f, setF] = useState({ code: defaultCode, value: '', measuredOn: new Date().toISOString().slice(0, 10) }); const [err, setErr] = useState<unknown>(null);
-  useEffect(() => { if (open) { setF((x) => ({ ...x, code: defaultCode, value: '' })); setErr(null); } }, [open, defaultCode]);
+  useEffect(() => { if (open) { setF((x) => ({ ...x, code: lab || !LAB_CODES.includes(defaultCode) ? defaultCode : 'weight', value: '' })); setErr(null); } }, [open, defaultCode, lab]);
   const save = async () => { try { await post(`/patients/${patientId}/measurements`, { code: f.code, value: Number(f.value), measuredOn: f.measuredOn }); onDone(f.code); } catch (e) { setErr(e); } };
   return <Dialog open={open} onClose={onClose} title={t('addMeasurement')}>
     <div className="grid gap-3 sm:grid-cols-3">
-      <Field label={t('measurement')}><Select value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })}>{Object.keys(MEASUREMENTS).map((c) => <option key={c} value={c}>{mLabel(c, lang)}</option>)}</Select></Field>
+      <Field label={t('measurement')}><Select value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })}>{Object.keys(MEASUREMENTS).filter((c) => lab || !LAB_CODES.includes(c)).map((c) => <option key={c} value={c}>{mLabel(c, lang)}</option>)}</Select></Field>
       <Field label={`${t('value')}${MEASUREMENTS[f.code]?.unit ? ` (${MEASUREMENTS[f.code].unit})` : ''}`}><Input type="number" step="any" inputMode="decimal" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></Field>
       <Field label={t('date')}><Input type="date" max={new Date().toISOString().slice(0, 10)} value={f.measuredOn} onChange={(e) => setF({ ...f, measuredOn: e.target.value })} /></Field>
     </div>
     <div className="mt-3"><ErrorNote error={err} /></div>
+    {!lab && <p className="mt-3 text-xs text-muted">{t('labOff')}</p>}
     <div className="mt-4 flex justify-end"><Button disabled={f.value === ''} onClick={save}>{t('save')}</Button></div>
   </Dialog>;
 }
@@ -268,14 +270,14 @@ export function FrontDeskNotes({ p, onSaved }: { p: any; onSaved: (np: any) => v
 // ---------------------------------------------------------------- Session packages
 
 export function Packages({ patientId }: { patientId: string }) {
-  const { t, lang } = useI18n(); const { can } = useWorkspace();
+  const { t, lang } = useI18n(); const { can, feature } = useWorkspace(); const sell = feature('session_packages');
   const { data, reload } = useLoad<any[]>(`/patients/${patientId}/packages`);
   const [open, setOpen] = useState(false); const [err, setErr] = useState<unknown>(null);
   const act = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); reload(); } catch (e) { setErr(e); } };
   const manage = can('appointment.manage');
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{t('packagesHint')}</p>
-      {(manage || can('payment.register')) && <Button onClick={() => setOpen(true)}>+ {t('newPackage')}</Button>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-muted">{sell ? t('packagesHint') : t('packagesOff')}</p>
+      {sell && (manage || can('payment.register')) && <Button onClick={() => setOpen(true)}>+ {t('newPackage')}</Button>}</div>
     <ErrorNote error={err} />
     {!data ? <p className="text-muted">{t('loading')}</p> : data.length === 0 ? <Empty>{t('noPackages')}</Empty> :
       <div className="grid gap-4 lg:grid-cols-2">{data.map((p) => {

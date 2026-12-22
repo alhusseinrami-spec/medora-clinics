@@ -302,6 +302,21 @@ if (process.env.SEED_SKIP_ADMIN !== '1') {
   await admin.post(`/admin/workspaces/${center.organizationId}/payments`, { amount: 1490, currency: 'USD', method: 'bank_transfer', reference: 'SYN-DEMO-0001', months: 12 });
 }
 await nourSolo.post('/subscription/plan', { plan: 'solo', cycle: 'monthly' });
+
+// Stock: synthetic supplies for the center, one below its minimum, one batch close to its expiry date and one expired.
+const day = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
+for (const [name, category, unit, minQuantity, supplier, batches, used] of [
+  ['Examination gloves (M)', 'consumable', 'box', 10, 'Synthetic Medical Supply', [['GL-101', 540, 24, 4.5]], 6],
+  ['Influenza vaccine', 'vaccine', 'dose', 15, 'Synthetic Pharma', [['FLU-26A', 35, 20, 11], ['FLU-26B', 160, 30, 11]], 8],
+  ['Lidocaine 1%', 'medication', 'vial', 5, 'Synthetic Pharma', [['LD-77', 300, 12, 2.2]], 8],
+  ['ECG electrodes', 'consumable', 'pack', 4, 'Synthetic Medical Supply', [[null, null, 15, 9]], 3],
+  ['Sterile gauze', 'consumable', 'pack', 6, 'Synthetic Medical Supply', [['GZ-9', -12, 5, 1.8], ['GZ-12', 400, 40, 1.8]], 10],
+  ['Printer paper', 'office', 'ream', 2, null, [[null, null, 8, 4]], 1],
+]) {
+  const it = await owner.post('/stock/items', { name, category, unit, minQuantity, supplier, sku: null, note: null });
+  for (const [lot, exp, quantity, unitCost] of batches) await owner.post(`/stock/items/${it.id}/movements`, { kind: 'receive', quantity, lot, expiresOn: exp === null ? null : day(exp), unitCost, note: null });
+  await maya.post(`/stock/items/${it.id}/movements`, { kind: 'use', quantity: used, note: null });
+}
 await owner.post('/support', { organizationId: center.organizationId, category: 'billing', subject: 'Invoice for our yearly plan', body: 'Synthetic request: could you send the receipt for our bank transfer?' });
 
 console.log(`Seeded synthetic demo. Sign in with any of these (password ${PW}):

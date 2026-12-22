@@ -20,10 +20,12 @@ function preset(p: string): [string, string] {
 export default function Reports() {
   const { t, lang, status } = useI18n(); const { can, org, feature } = useWorkspace(); const doctors = useDoctors();
   const [p, setP] = useState('month'); const [[from, to], setRange] = useState(() => preset('month')); const [doctor, setDoctor] = useState('');
-  const { data: r, error } = useLoad<any>(`/reports/activity?from=${from}&to=${to}${doctor ? `&doctor=${doctor}` : ''}`, [from, to, doctor]);
+  const included = feature('advanced_analytics');
+  const { data: r, error } = useLoad<any>(included ? `/reports/activity?from=${from}&to=${to}${doctor ? `&doctor=${doctor}` : ''}` : null, [from, to, doctor]);
   const money = can('finance.view') && feature('finance');
   const fin = useLoad<any>(money && !doctor ? `/finance/summary?from=${from}&to=${to}` : null, [from, to, money, doctor]);
   if (!can('report.view')) return <Forbidden />;
+  if (!included) return <p className="text-muted">{t('featureNotInPlan')}</p>;
   const $ = (n: any) => fmtMoney(n, 'USD', lang);
   const svc = (s: string) => s === 'walk_in' ? t('walkIn') : s;
   const f = money && !doctor ? fin.data : null;

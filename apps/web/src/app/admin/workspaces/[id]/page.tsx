@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
-import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Textarea, fmtDate } from '@/components/ui';
-import { get, patch, post } from '@/lib/api';
+import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Switch, Textarea, fmtDate } from '@/components/ui';
+import { get, patch, post, put } from '@/lib/api';
 import { STATUS_LABEL, usd } from '@/lib/admin';
 import { toLocalInput } from '@/lib/hooks';
 
@@ -16,6 +16,7 @@ export default function AdminWorkspace({ params }: { params: Promise<{ id: strin
   if (!w) return <ErrorNote error={err} />;
   const s = w.subscription;
   const refund = async (pid: string) => { if (!confirm('Mark this payment as refunded? The paid period is not shortened automatically; adjust it with "Edit subscription" if needed.')) return; try { await post(`/admin/payments/${pid}/refund`); load(); } catch (x) { setErr(x); } };
+  const toggle = async (code: string, on: boolean) => { setErr(null); try { setW(await put(`/admin/workspaces/${id}/features/${code}`, { on })); } catch (x) { setErr(x); } };
   const reactivate = async () => { try { setW(await post(`/admin/workspaces/${id}/status`, { status: 'active', reason: null })); } catch (x) { setErr(x); } };
   return (
     <>
@@ -56,6 +57,13 @@ export default function AdminWorkspace({ params }: { params: Promise<{ id: strin
           <ul className="space-y-1 text-sm">{w.members.map((m: any, i: number) => <li key={i} className="flex justify-between gap-2"><span className="truncate">{m.name}<span className="block text-xs text-muted">{m.email}</span></span><span className="text-xs text-muted">{m.role.replace(/_/g, ' ')}{m.status !== 'active' ? ` · ${m.status}` : ''}</span></li>)}</ul>
         </Card>
       </div>
+      <Card title="Features and extras" className="mt-6">
+        <p className="mb-3 text-sm text-muted">Switches apply right away. A feature the plan does not include adds its price to the subscription{s.price == null ? '' : ', unless a negotiated price is set'}. Switching one off keeps its data.</p>
+        <ul className="grid gap-x-8 text-sm md:grid-cols-2">{w.extras.map((x: any) => (
+          <li key={x.code} className="flex items-center justify-between gap-3 border-b border-line py-2">
+            <span>{x.description}<span className="block text-xs text-muted">{x.in_plan ? (x.enabled ? 'In the plan' : 'In the plan, switched off here') : `Extra${x.monthly_price != null ? ` · +${usd(x.monthly_price)} / month` : ''}`}</span></span>
+            <Switch label={x.description} checked={x.enabled} onChange={(on) => toggle(x.code, on)} /></li>))}</ul>
+      </Card>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Payments">
           {w.payments.length === 0 ? <p className="text-sm text-muted">No payments recorded.</p> : <table className="w-full text-sm"><tbody className="divide-y divide-line">{w.payments.map((p: any) => (
@@ -63,7 +71,7 @@ export default function AdminWorkspace({ params }: { params: Promise<{ id: strin
               <td>{p.status === 'paid' ? <button className="text-xs text-muted hover:text-danger" onClick={() => refund(p.id)}>Refund</button> : <Badge status="refunded">refunded</Badge>}</td></tr>))}</tbody></table>}
         </Card>
         <Card title="History">
-          <ul className="space-y-1.5 text-sm">{w.events.map((e: any) => <li key={e.id} className="flex justify-between gap-3"><span>{e.kind.replace(/_/g, ' ')}{e.to_plan && e.from_plan && e.from_plan !== e.to_plan ? ` · ${e.from_plan} → ${e.to_plan}` : ''}{e.from_status && e.to_status && e.from_status !== e.to_status ? ` · ${e.from_status} → ${e.to_status}` : ''}{e.details?.note ? ` · ${e.details.note}` : ''}{e.details?.reason ? ` · ${e.details.reason}` : ''}</span><span className="shrink-0 text-xs text-muted">{fmtDate(e.created_at)}{e.actor_name ? ` · ${e.actor_name}` : ''}</span></li>)}</ul>
+          <ul className="space-y-1.5 text-sm">{w.events.map((e: any) => <li key={e.id} className="flex justify-between gap-3"><span>{e.kind.replace(/_/g, ' ')}{e.to_plan && e.from_plan && e.from_plan !== e.to_plan ? ` · ${e.from_plan} → ${e.to_plan}` : ''}{e.from_status && e.to_status && e.from_status !== e.to_status ? ` · ${e.from_status} → ${e.to_status}` : ''}{e.details?.feature ? ` · ${e.details.feature.replace(/_/g, ' ')}` : ''}{e.details?.note ? ` · ${e.details.note}` : ''}{e.details?.reason ? ` · ${e.details.reason}` : ''}</span><span className="shrink-0 text-xs text-muted">{fmtDate(e.created_at)}{e.actor_name ? ` · ${e.actor_name}` : ''}</span></li>)}</ul>
         </Card>
       </div>
       {dlg === 'sub' && <SubDialog w={w} plans={plans} onClose={() => setDlg(null)} onDone={(x) => { setW(x); setDlg(null); }} />}

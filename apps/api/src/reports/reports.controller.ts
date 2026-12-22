@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Module, Query } from '@nestjs/common';
 import { Db } from '../db/db.service.js';
-import { Ctx, RequirePerm } from '../common/decorators.js';
+import { Ctx, RequireFeature, RequirePerm } from '../common/decorators.js';
 import type { TenantInfo } from '../common/types.js';
 import { parse, v } from '../common/validate.js';
 import { audit } from '../common/audit.js';
@@ -14,7 +14,7 @@ import { audit } from '../common/audit.js';
 export class ReportsController {
   constructor(private db: Db) {}
 
-  @RequirePerm('report.view') @Get('activity')
+  @RequireFeature('advanced_analytics') @RequirePerm('report.view') @Get('activity')
   activity(@Ctx() c: TenantInfo, @Query() query: Record<string, string>) {
     const q = parse({ from: v.date(), to: v.date(), doctor: v.uuid().optional() }, query);
     if (q.to < q.from) throw new BadRequestException('The end date is before the start date');

@@ -2,6 +2,26 @@
 
 Status words: **Tested** (implemented and covered by automated tests), **Implemented** (works, checked by hand, no automated test yet), **Awaiting credentials** (code path exists, external service not connected), **Planned** (later release).
 
+## 2026-12-22 · Paid extras per clinic, and stock management
+
+rami sells MEDORA as a monthly subscription with extras ($25 per feature, $100 for the patient app), so each extra needs its own switch, and stock is a new extra.
+
+| Item | Status |
+|---|---|
+| 018 migration: feature switches per workspace over the plan, monthly price per extra, three new features (laboratory, session packages, stock); "advanced analytics" is now "Reports and Excel export" and really controls the Reports screen | Tested |
+| Admin console: switches on each workspace's page (audited, in the history), prices of extras on the Plans page | Tested (API), screens checked by hand |
+| Subscription price = plan + extras the plan does not include (12 months when yearly); a negotiated price replaces all of it | Tested |
+| Clinic's Subscription page lists extras and prices, with a link to ask MEDORA | Implemented |
+| Stock: items, batches with lot and expiry, deliveries, use, write-offs, counts, full history; first-expiring first; never below zero; expired batches are not used | Tested |
+| Low-stock notification (once per crossing) to people who manage stock; "Stock to check" on the dashboard | Tested (notification), dashboard checked by hand |
+| Permissions `stock.use` and `stock.manage`, given to current staff by role | Tested |
+| English, French and Arabic screens; synthetic stock in the demo | Implemented |
+
+Decisions:
+- Existing Solo workspaces lose reports, new laboratory results, new session packages at the upgrade until the extra is switched on. Records already on file stay visible, and sold packages can still be used.
+- Plan prices are unchanged ($19, $49, $149). They do not match the $70 and $139 offer yet; rami decides.
+- Stock is one list per workspace: no per-location stock, no link to patients, and deliveries do not create an expense.
+
 ## 2026-12-22 · Agreement before the public demo opens
 
 | Item | Status |

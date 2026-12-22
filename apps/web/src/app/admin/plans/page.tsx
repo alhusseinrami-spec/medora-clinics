@@ -28,9 +28,25 @@ export default function AdminPlans() {
           </ul>
           <p className="mt-3 text-xs text-muted">{p.workspaces} workspace{p.workspaces === 1 ? '' : 's'} on this plan</p>
         </Card>))}</div>
+      <Card title="Prices of extras" className="mt-6">
+        <p className="mb-3 text-sm text-muted">Monthly price, in USD, of each feature when it is added to a plan that does not include it. Leave empty if it is not sold on its own. Switch extras on from a workspace's page.</p>
+        <ul className="grid gap-x-8 md:grid-cols-2">{d.features.map((x: any) => <ExtraPrice key={x.code} f={x} onDone={setD} onError={setErr} />)}</ul>
+        <ErrorNote error={err} />
+      </Card>
       {edit && <PlanDialog plan={edit} features={d.features} onClose={() => setEdit(null)} onDone={(x) => { setD(x); setEdit(null); }} />}
     </>
   );
+}
+
+function ExtraPrice({ f, onDone, onError }: { f: any; onDone: (d: any) => void; onError: (e: unknown) => void }) {
+  const saved = f.monthly_price == null ? '' : String(f.monthly_price);
+  const [v, setV] = useState(saved); const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); onError(null);
+    try { onDone(await put(`/admin/features/${f.code}`, { monthlyPrice: v.trim() === '' ? null : Number(v) })); } catch (x) { onError(x); } finally { setBusy(false); }
+  };
+  return <li className="border-b border-line py-2"><form onSubmit={save} className="flex items-center justify-between gap-3 text-sm"><span>{f.description}</span>
+    <span className="flex items-center gap-2"><Input className="!w-24" type="number" min={0} step="0.01" value={v} onChange={(e) => setV(e.target.value)} aria-label={`Price of ${f.description}`} /><Button size="sm" variant="secondary" busy={busy} disabled={v === saved}>Save</Button></span></form></li>;
 }
 
 function PlanDialog({ plan, features, onClose, onDone }: { plan: any; features: any[]; onClose: () => void; onDone: (x: any) => void }) {

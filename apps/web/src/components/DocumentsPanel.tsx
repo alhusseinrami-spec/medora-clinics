@@ -12,9 +12,10 @@ const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `$
 
 /** Patient documents: upload (encrypted at rest), view, download, share flag, remove. Downloads are audited by the API. */
 export function DocumentsPanel({ patientId, consultationId, compact, readOnly }: { patientId: string; consultationId?: string; compact?: boolean; readOnly?: boolean }) {
-  const { t, lang } = useI18n(); const { can } = useWorkspace();
+  const { t, lang } = useI18n(); const { can, feature } = useWorkspace(); const lab = feature('laboratory');
+  const kinds = lab ? KINDS : KINDS.filter((k) => k !== 'lab_result');
   const { data, reload } = useLoad<any[]>(`/patients/${patientId}/documents`);
-  const [file, setFile] = useState<File | null>(null); const [title, setTitle] = useState(''); const [kind, setKind] = useState('lab_result');
+  const [file, setFile] = useState<File | null>(null); const [title, setTitle] = useState(''); const [kind, setKind] = useState(lab ? 'lab_result' : 'report');
   const [err, setErr] = useState<unknown>(null); const [busy, setBusy] = useState(false); const input = useRef<HTMLInputElement>(null);
   const list = consultationId ? (data ?? []).filter((d) => d.consultation_id === consultationId) : data;
   const upload = async () => {
@@ -30,11 +31,11 @@ export function DocumentsPanel({ patientId, consultationId, compact, readOnly }:
     {can('document.upload') && !readOnly && <Card title={t('uploadDocument')}>
       <div className={compact ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end'}>
         <Field label={t('title')}><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={file?.name} /></Field>
-        <Field label={t('kind')}><Select value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map((k) => <option key={k} value={k}>{t(k)}</option>)}</Select></Field>
+        <Field label={t('kind')}><Select value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k} value={k}>{t(k)}</option>)}</Select></Field>
         <Field label="File"><input ref={input} type="file" accept={ACCEPT} className="block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
         <Button busy={busy} disabled={!file} onClick={upload}>{t('upload')}</Button>
       </div>
-      <p className="mt-2 text-xs text-muted">{t('fileTypes')}</p>
+      <p className="mt-2 text-xs text-muted">{t('fileTypes')}{!lab && ` ${t('labOff')}`}</p>
     </Card>}
     <ErrorNote error={err} />
     {!list ? <p className="text-muted">{t('loading')}</p> : list.length === 0 ? <Empty>{t('noDocuments')}</Empty> :
