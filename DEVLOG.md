@@ -2,6 +2,24 @@
 
 Status words: **Tested** (implemented and covered by automated tests), **Implemented** (works, checked by hand, no automated test yet), **Awaiting credentials** (code path exists, external service not connected), **Planned** (later release).
 
+## 2026-12-25 · Lebanese public holidays from caldays
+
+Clinics typed every public holiday in by hand, one doctor at a time. The list now comes from caldays (free, no key, data under CC BY 4.0) and applies to the whole workspace.
+
+| Item | Status |
+|---|---|
+| 019 migration: public holidays per workspace (day, name, on or off), readable by members, changed by people with `org.manage` | Tested (API) |
+| Settings → Availability: "Get holidays from caldays" / "Update from caldays", a switch per holiday, the caldays credit and licence link | Implemented, not yet checked by hand |
+| A holiday that is on removes every doctor's free slots that day (workspace time zone); one turned off leaves the day open | Tested |
+| Holidays typed in by hand (breaks, holidays, leave) are never changed by a fetch | Tested |
+| A fetch keeps what staff turned off or on; a future date caldays no longer lists (a moved Eid) is removed unless staff changed it | Tested |
+| caldays down or sending something unexpected: nothing changes, the page says to try later | Tested (stand-in server) |
+
+Decisions:
+- caldays leaves out Armenian Christmas (6 January), the Annunciation (25 March) and Orthodox Good Friday and Easter; the page says so, and clinics add them by hand. Islamic dates follow the moon sighting and can move by a day; the page says to check them.
+- caldays serves the current year only, so the list is fetched when someone presses the button. Nothing fetches on a schedule yet.
+- Lebanon only for now (`HOLIDAY_COUNTRY`, default `lb`). Names come as caldays sends them.
+
 ## 2026-12-22 · Paid extras per clinic, and stock management
 
 rami sells MEDORA as a monthly subscription with extras ($25 per feature, $100 for the patient app), so each extra needs its own switch, and stock is a new extra.

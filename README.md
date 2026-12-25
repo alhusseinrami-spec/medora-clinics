@@ -48,6 +48,7 @@ Launch checks (with the API and web app running and seeded): `node e2e/smoke.mjs
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Meta app secret (webhook signatures) and the webhook verify token. Without them the webhook answers 503 |
 | `WHATSAPP_GRAPH_URL` | Defaults to `https://graph.facebook.com/v21.0` (tests point it at a local stand-in) |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | For local phone numbers, default `961` |
+| `HOLIDAY_COUNTRY`, `CALDAYS_URL` | Public holidays fetched from caldays: country code, default `lb`; base address, default `https://caldays.com` (tests point it at a local stand-in) |
 | `COMM_WORKER`, `COMM_WORKER_INTERVAL_MS` | Background message sender: `off` to disable; interval, default 30000 |
 | `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | VAPID keys and contact (`mailto:`) for push notifications. Required in production; development uses fixed derived keys |
 | `ADMIN_REQUIRE_MFA` | `true` requires two-factor sign-in for MEDORA platform admins in development (always required in production) |

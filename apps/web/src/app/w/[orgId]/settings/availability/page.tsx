@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Button, Card, ErrorNote, Field, Input, Select, fmtDate, fmtTime } from '@/components/ui';
+import { Button, Card, ErrorNote, Field, Input, Select, Switch, fmtDate, fmtTime } from '@/components/ui';
 import { PageTitle } from '@/components/Shell';
 import { del, get, patch, post, put } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -42,6 +42,7 @@ export default function Availability() {
           </div>
           <div className="mt-2 flex justify-end"><Button variant="secondary" disabled={!x.startsAt || !x.endsAt} onClick={() => run(() => post('/availability/exceptions', { doctorMembershipId: doctor, kind: x.kind, startsAt: new Date(x.startsAt).toISOString(), endsAt: new Date(x.endsAt).toISOString() }))}>{t('add')}</Button></div>
         </Card>
+        <PublicHolidays lang={lang} />
         <Card title={t('service')} className="lg:col-span-2">
           <ul className="mb-4 divide-y divide-line text-sm">{services?.map((s) => <li key={s.id} className="flex justify-between py-1.5"><span>{s.name}</span><span className="tabular text-muted">{s.default_minutes} {t('min')} · {s.price} {s.currency}</span></li>)}</ul>
           <form className="grid grid-cols-[2fr_1fr_1fr_auto] gap-2" onSubmit={(e) => { e.preventDefault(); run(() => post('/services', { ...svc, doctorMembershipId: doctor || null }).then(() => { setSvc({ name: '', defaultMinutes: 20, price: 0 }); reloadServices(); })); }}>
@@ -52,5 +53,40 @@ export default function Availability() {
         </Card>
       </div>
     </>
+  );
+}
+
+type HolidayList = {
+  canManage: boolean; lastFetchedAt: string | null;
+  source: { name: string; url: string; license: string; licenseUrl: string; missing: string[]; moonDates: string };
+  holidays: { id: string; day: string; name: string; is_off: boolean }[];
+};
+
+/** Lebanese public holidays from caldays, for the whole workspace. On: no free slots that day. Off: the clinic is open. */
+function PublicHolidays({ lang }: { lang: string }) {
+  const { data, reload } = useLoad<HolidayList>('/availability/public-holidays');
+  const [err, setErr] = useState<unknown>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState('');
+  const run = async (fn: () => Promise<unknown>) => { setErr(null); setBusy(true); try { await fn(); reload(); } catch (e) { setErr(e); } finally { setBusy(false); } };
+  const day = (d: string) => fmtDate(`${d}T12:00:00`, lang);
+  return (
+    <Card title="Public holidays in Lebanon" className="lg:col-span-2"
+      actions={data?.canManage && <Button variant="secondary" size="sm" busy={busy} onClick={() => run(async () => {
+        const r = await post<{ fetched: number; added: number; removed: number }>('/availability/public-holidays/sync');
+        setNote(`${r.fetched} holidays from caldays: ${r.added} new, ${r.removed} removed.`);
+      })}>{data?.holidays.length ? 'Update from caldays' : 'Get holidays from caldays'}</Button>}>
+      <ErrorNote error={err} />
+      <p className="mb-3 text-sm text-muted">Holidays that are on close every doctor&apos;s booking slots for that day. Turn one off if the clinic stays open. Holidays added by hand above are not changed.</p>
+      {note && <p className="mb-3 text-sm text-success">{note}</p>}
+      {data && !data.holidays.length && <p className="mb-3 text-sm text-muted">No upcoming holidays yet.{data.canManage ? ' Press the button to get them from caldays.' : ''}</p>}
+      <ul className="mb-4 divide-y divide-line text-sm">{data?.holidays.map((h) => <li key={h.id} className="flex items-center justify-between gap-3 py-1.5">
+        <span className={h.is_off ? 'text-muted line-through' : ''}><span className="tabular">{day(h.day)}</span> · {h.name}</span>
+        <Switch checked={!h.is_off} disabled={!data?.canManage || busy} label={h.is_off ? `Turn ${h.name} on` : `Turn ${h.name} off`}
+          onChange={(on) => run(() => patch(`/availability/public-holidays/${h.id}`, { off: !on }))} /></li>)}</ul>
+      {data && <div className="space-y-1 text-xs text-muted">
+        <p>Not in this list: {data.source.missing.join(', ')}. Add them by hand under breaks, holidays and leave if the clinic closes.</p>
+        <p>{data.source.moonDates} Check them when the date is announced.</p>
+        <p>Public holiday data powered by <a href={data.source.url} target="_blank" rel="noopener noreferrer" className="underline">caldays</a> (<a href={data.source.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{data.source.license}</a>).{data.lastFetchedAt ? ` Last updated ${fmtDate(data.lastFetchedAt, lang)}.` : ''}</p>
+      </div>}
+    </Card>
   );
 }
