@@ -8,6 +8,7 @@ import { parse, v } from '../common/validate.js';
 import { audit } from '../common/audit.js';
 import { queueAppointmentEvent } from '../comm/events.js';
 import { specialtyFollowups } from '../specialty/followups.js';
+import { HOLIDAY_COUNTRY, HOLIDAY_SOURCE, fetchHolidays } from './holidays.js';
 
 const id = (x: string) => parse({ id: v.uuid() }, { id: x }).id;
 const DAY = 86400000;
@@ -117,7 +118,60 @@ export class SchedulingController {
         AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.doctor_membership_id=$1 AND a.status NOT IN ('cancelled','no_show') AND NOT a.is_walk_in
                         AND tstzrange(a.starts_at,a.ends_at) && tstzrange(sl.s, sl.e))
         AND NOT EXISTS (SELECT 1 FROM availability_exceptions x WHERE x.membership_id=$1 AND x.during && tstzrange(sl.s, sl.e))
+        AND NOT EXISTS (SELECT 1 FROM public_holidays h, o WHERE h.organization_id=$4 AND NOT h.is_off AND h.day = (sl.s AT TIME ZONE o.tz)::date)
       ORDER BY sl.s`, [q.doctor, q.date, q.minutes, c.orgId]));
+  }
+
+  // ---------- Public holidays (caldays) ----------
+  /** Upcoming public holidays for the whole workspace, fetched from caldays. Each can be turned off by staff. */
+  @Tenant() @Get('availability/public-holidays')
+  publicHolidays(@Ctx() c: TenantInfo) {
+    return this.db.tx(c, async (t) => ({
+      country: HOLIDAY_COUNTRY,
+      source: HOLIDAY_SOURCE,
+      canManage: c.permissions.has('org.manage'),
+      lastFetchedAt: (await t.one(`SELECT max(fetched_at) AS at FROM public_holidays WHERE organization_id=$1`, [c.orgId]))?.at ?? null,
+      holidays: await t.q(`SELECT h.id, to_char(h.day,'YYYY-MM-DD') AS day, h.name, h.is_off, h.changed_at
+        FROM public_holidays h JOIN organizations o ON o.id=h.organization_id
+        WHERE h.organization_id=$1 AND h.day >= (now() AT TIME ZONE o.timezone)::date ORDER BY h.day, h.name`, [c.orgId]),
+    }));
+  }
+
+  /** Fetch the list from caldays. New holidays are added as on; ones staff turned off or on stay as they set them.
+   *  A future holiday that caldays no longer lists (an Eid date that moved) is removed, unless staff changed it. */
+  @RequirePerm('org.manage') @Post('availability/public-holidays/sync')
+  @HttpCode(200)
+  async syncPublicHolidays(@Ctx() c: TenantInfo) {
+    const { year, holidays } = await fetchHolidays();
+    return this.db.tx(c, async (t) => {
+      let added = 0;
+      for (const h of holidays) {
+        const r = await t.one(`INSERT INTO public_holidays(organization_id, day, name) VALUES ($1,$2,$3)
+          ON CONFLICT (organization_id, day, name) DO UPDATE SET fetched_at = now() RETURNING (xmax = 0) AS inserted`, [c.orgId, h.day, h.name]);
+        if (r?.inserted) added++;
+      }
+      const years = [...new Set(holidays.map((h) => Number(h.day.slice(0, 4))))];
+      const removed = years.length ? await t.q(`DELETE FROM public_holidays h USING organizations o
+        WHERE o.id=h.organization_id AND h.organization_id=$1 AND h.source='caldays' AND h.changed_by IS NULL
+          AND h.day >= (now() AT TIME ZONE o.timezone)::date AND extract(year FROM h.day)::int = ANY($2::int[])
+          AND NOT ((to_char(h.day,'YYYY-MM-DD'), h.name) IN (SELECT x->>'day', x->>'name' FROM jsonb_array_elements($3::jsonb) x))
+        RETURNING h.id`, [c.orgId, years, JSON.stringify(holidays)]) : [];
+      await audit(t, c.userId, c.orgId, 'availability.public_holidays.sync', 'organization', c.orgId, { year, fetched: holidays.length, added, removed: removed.length });
+      return { year, fetched: holidays.length, added, removed: removed.length };
+    });
+  }
+
+  /** Turn one fetched holiday off (the clinic is open that day) or on again. */
+  @RequirePerm('org.manage') @Patch('availability/public-holidays/:id')
+  async setPublicHoliday(@Param('id') hid: string, @Body() body: unknown, @Ctx() c: TenantInfo) {
+    const b = parse({ off: v.bool() }, body);
+    return this.db.tx(c, async (t) => {
+      const r = await t.one(`UPDATE public_holidays SET is_off=$2, changed_by=$3, changed_at=now() WHERE id=$1 AND organization_id=$4
+        RETURNING id, to_char(day,'YYYY-MM-DD') AS day, name, is_off, changed_at`, [id(hid), b.off, c.userId, c.orgId]);
+      if (!r) throw new NotFoundException('Holiday not found');
+      await audit(t, c.userId, c.orgId, b.off ? 'availability.public_holiday.off' : 'availability.public_holiday.on', 'public_holiday', r.id, { day: r.day });
+      return r;
+    });
   }
 
   // ---------- Appointments ----------
