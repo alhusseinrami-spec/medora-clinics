@@ -2,6 +2,22 @@
 
 Status words: **Tested** (implemented and covered by automated tests), **Implemented** (works, checked by hand, no automated test yet), **Awaiting credentials** (code path exists, external service not connected), **Planned** (later release).
 
+## 2026-12-26 · New dashboard home
+
+rami wanted the first screen to look like a modern card dashboard he saw (dark green header, big number tiles, a weekly bar chart, the team with round photos, soft motion). Only the dashboard home changes; the other pages keep their look.
+
+| Item | Status |
+|---|---|
+| `/dashboard/summary` also returns today's no-shows, bookings per day this week (Monday first, workspace time zone), money received this week in USD with the same days last week (only for people with `finance.view` or `payment.register`; row-level security keeps a doctor to their own), and the workspace's doctors with today's hours, appointments, "with a patient" and "off" (leave, holiday or a public holiday that is on) | Tested (API) |
+| Dark green header with the day's progress bar; glass only on the header, so cards people read all day stay solid white | Implemented, not yet checked by hand |
+| Tiles: today's appointments, waiting now (with the next appointment), no-shows today, income this week (or new patients / pending confirmations for people who do not handle money); numbers count up | Implemented |
+| Bookings this week chart (today in solid green) and Team today (initials in coloured circles, green dot in today, amber with a patient) | Implemented |
+| Motion is plain CSS (no new package) and stops for people who ask their phone for less motion; English, French and Arabic, right to left in Arabic | Implemented |
+
+Decisions:
+- Staff have no profile photos yet, so the team row shows initials. Photos would need an upload on the profile page.
+- Income counts payments received, not invoices, the same way the Finance page does.
+
 ## 2026-12-25 · Lebanese public holidays from caldays
 
 Clinics typed every public holiday in by hand, one doctor at a time. The list now comes from caldays (free, no key, data under CC BY 4.0) and applies to the whole workspace.

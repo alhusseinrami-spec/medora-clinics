@@ -491,7 +491,44 @@ export class SchedulingController {
             AND ((sp.data->'pregnancy'->>'lmp')::date + 280) BETWEEN current_date AND current_date + 60 ORDER BY edd LIMIT 20`, [c.orgId]) : [];
       const followups = c.permissions.has('patient.history.read') ? await specialtyFollowups(t, c.orgId, tz.local_date)
         : { bp_followups: [], inr_due: [], device_checks: [], diabetes_recalls: [], prenatal_followups: [], pap_recalls: [] };
-      return { ...r, next_appointment: next ?? null, vaccinations_due: vaccinationsDue, pregnancies_due: pregnanciesDue, ...followups };
+      // Dashboard home: today's no-shows, bookings per day this week (Monday first, workspace time zone), money received
+      // this week for people who handle payments, and which doctors work today.
+      const noShows = await t.one(`SELECT count(*)::int AS n FROM appointments a WHERE ${scope} AND ${day} AND a.status='no_show'`, [c.orgId, d, tz.day_start]);
+      const week = await t.q(`WITH o AS (SELECT timezone FROM organizations WHERE id=$1),
+          days AS (SELECT (date_trunc('week', now() AT TIME ZONE o.timezone)::date + g)::date AS day, o.timezone FROM o, generate_series(0, 6) g)
+        SELECT to_char(days.day, 'YYYY-MM-DD') AS day,
+          (SELECT count(*)::int FROM appointments a WHERE ${scope} AND a.status NOT IN ('cancelled')
+             AND a.starts_at >= days.day::timestamp AT TIME ZONE days.timezone AND a.starts_at < (days.day + 1)::timestamp AT TIME ZONE days.timezone) AS bookings
+        FROM days ORDER BY days.day`, [c.orgId, d]);
+      let income: { this_week: number; last_week_same_days: number; currency: 'USD' } | null = null;
+      if (c.permissions.has('finance.view') || c.permissions.has('payment.register')) {
+        // Every amount in USD with the rate frozen on its own payment; last week stops at the same weekday and hour.
+        const m = await t.one(`WITH o AS (SELECT date_trunc('week', now() AT TIME ZONE timezone) AT TIME ZONE timezone AS ws FROM organizations WHERE id=$1)
+          SELECT
+            coalesce(sum(CASE WHEN p.currency='USD' THEN p.amount ELSE p.amount / p.lbp_per_usd END) FILTER (WHERE p.received_at >= o.ws), 0) AS this_week,
+            coalesce(sum(CASE WHEN p.currency='USD' THEN p.amount ELSE p.amount / p.lbp_per_usd END)
+              FILTER (WHERE p.received_at >= o.ws - interval '7 days' AND p.received_at < now() - interval '7 days'), 0) AS last_week
+          FROM o LEFT JOIN payments p ON p.organization_id=$1 AND p.received_at >= o.ws - interval '7 days'
+            AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM invoices i WHERE i.id=p.invoice_id AND i.doctor_membership_id=$2))
+          GROUP BY o.ws`, [c.orgId, d]);
+        income = { this_week: Math.round(Number(m.this_week) * 100) / 100, last_week_same_days: Math.round(Number(m.last_week) * 100) / 100, currency: 'USD' };
+      }
+      const team = await t.q(`WITH o AS (SELECT timezone, (now() AT TIME ZONE timezone)::date AS today FROM organizations WHERE id=$1)
+        SELECT m.id AS membership_id, u.full_name, m.specialty_code, m.title,
+          (SELECT string_agg(to_char(w.starts, 'HH24:MI') || '-' || to_char(w.ends, 'HH24:MI'), ', ' ORDER BY w.starts)
+             FROM working_hours w WHERE w.membership_id=m.id AND w.weekday = extract(dow FROM o.today)) AS hours,
+          (SELECT count(*)::int FROM appointments a WHERE a.organization_id=$1 AND a.doctor_membership_id=m.id AND a.status NOT IN ('cancelled')
+             AND a.starts_at >= $2::timestamptz AND a.starts_at < $2::timestamptz + interval '1 day') AS appointments,
+          EXISTS (SELECT 1 FROM appointments a WHERE a.organization_id=$1 AND a.doctor_membership_id=m.id AND a.status='in_consultation') AS with_patient,
+          (EXISTS (SELECT 1 FROM availability_exceptions x WHERE x.membership_id=m.id AND x.kind IN ('holiday','leave')
+             AND x.during && tstzrange($2::timestamptz, $2::timestamptz + interval '1 day'))
+           OR EXISTS (SELECT 1 FROM public_holidays h WHERE h.organization_id=$1 AND h.day=o.today AND NOT h.is_off)) AS away
+        FROM memberships m JOIN users u ON u.id=m.user_id, o
+        WHERE m.organization_id=$1 AND m.role_code='doctor' AND m.status='active'
+        ORDER BY u.full_name LIMIT 24`, [c.orgId, tz.day_start]);
+      const teamToday = team.map((x) => ({ ...x, in_today: !x.away && (!!x.hours || x.appointments > 0) }));
+      return { ...r, next_appointment: next ?? null, no_shows_today: noShows.n, week, income, team_today: teamToday,
+        vaccinations_due: vaccinationsDue, pregnancies_due: pregnanciesDue, ...followups };
     });
   }
 
