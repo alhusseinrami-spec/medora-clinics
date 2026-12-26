@@ -179,7 +179,8 @@ test('patient privacy between doctors: private by default, emergency access is r
 });
 
 test('day sheet: phone numbers only when the owner allows them', async () => {
-  const day = (await sql(`SELECT ((now() + interval '1 day') AT TIME ZONE 'Asia/Beirut')::date::text AS d`))[0].d;
+  // The Beirut date of the visit booked at at(1, 7) above, so the test also passes late in the UTC evening.
+  const day = (await sql(`SELECT ($1::timestamptz AT TIME ZONE 'Asia/Beirut')::date::text AS d`, [at(1, 7)]))[0].d;
   const s = await desk.get(`/day-sheet?date=${day}`);
   assert.equal(s.status, 200, JSON.stringify(s.body));
   assert.ok(s.body.appointments.length >= 1);
