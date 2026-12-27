@@ -66,9 +66,10 @@ export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p}
 export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cx(control, 'py-2', p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(control, 'h-10', p.className)} />;
 
-export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+/** `soft`: the rounder card with a light shadow used on the dashboard home. */
+export function Card({ title, actions, children, className, soft }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; soft?: boolean }) {
   return (
-    <section className={cx('rounded-[12px] border border-line bg-card', className)}>
+    <section className={cx(soft ? 'mc-rise rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgb(11_27_43/.04)]' : 'rounded-[12px] border border-line bg-card', className)}>
       {(title || actions) && <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <h2 className="font-[family-name:var(--font-display)] text-[15px] font-semibold">{title}</h2>{actions}</header>}
       <div className="p-5">{children}</div>

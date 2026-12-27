@@ -243,6 +243,15 @@ test('dashboard summary counts the doctor\'s day and shows vaccinations due', as
   assert.equal(s.status, 200, JSON.stringify(s.body));
   assert.equal(typeof s.body.patients_today, 'number');
   assert.ok(Array.isArray(s.body.vaccinations_due));
+  // Dashboard home: no-shows, a Monday-first week of bookings, the team working today.
+  assert.equal(typeof s.body.no_shows_today, 'number');
+  assert.equal(s.body.week.length, 7);
+  assert.equal(new Date(`${s.body.week[0].day}T12:00:00Z`).getUTCDay(), 1, 'the week starts on Monday');
+  assert.ok(s.body.week.every((w: any) => typeof w.bookings === 'number'));
+  assert.ok(s.body.week.reduce((n: number, w: any) => n + w.bookings, 0) >= s.body.patients_today, 'today is part of the week');
+  assert.ok(Array.isArray(s.body.team_today) && s.body.team_today.length > 0);
+  assert.ok(s.body.team_today.every((m: any) => typeof m.full_name === 'string' && typeof m.in_today === 'boolean'));
+  assert.ok(s.body.income === null || typeof s.body.income.this_week === 'number');
   assert.equal((await stranger.req('GET', '/dashboard/summary', undefined, { org: ids.center })).status, 403);
 });
 

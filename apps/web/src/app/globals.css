@@ -38,3 +38,18 @@ html, body { background: var(--surface); color: var(--brand-ink); }
 body { font-family: var(--font-sans); font-feature-settings: "tnum" 0; }
 .tabular { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* Dashboard home: soft motion as cards load (no extra library). Turned off for people who ask for less motion. */
+@keyframes mc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes mc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes mc-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.mc-rise { animation: mc-rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.mc-grow { transform-origin: bottom; animation: mc-grow .7s cubic-bezier(.2,.7,.2,1) both; }
+.mc-fill { transform-origin: left; animation: mc-fill .9s cubic-bezier(.2,.7,.2,1) both; }
+[dir="rtl"] .mc-fill { transform-origin: right; }
+.mc-lift { transition: transform .2s ease, box-shadow .2s ease; }
+.mc-lift:hover { transform: translateY(-3px); box-shadow: 0 10px 24px -12px rgb(17 93 98 / .35); }
+@media (prefers-reduced-motion: reduce) {
+  .mc-rise, .mc-grow, .mc-fill { animation: none; }
+  .mc-lift, .mc-lift:hover { transition: none; transform: none; }
+}
